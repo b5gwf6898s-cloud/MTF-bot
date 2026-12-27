@@ -407,3 +407,26 @@ const server = http.createServer((req, res) => {
 server.listen(process.env.PORT || 3000);
 
 client.login(TOKEN);
+
+client.on('messageCreate', async (message) => {
+  if (message.author.bot) return;
+
+  if (!message.member.permissions.has('ManageMessages')) return;
+
+  const match = message.content.match(/^-م(\d+)$/);
+  if (!match) return;
+
+  const amount = Number(match[1]);
+
+  if (amount < 1 || amount > 100) {
+    return message.reply('استخدم رقم من 1 إلى 100.');
+  }
+
+  try {
+    await message.channel.bulkDelete(amount, true);
+    const notice = await message.channel.send(`تم مسح ${amount} رسالة.`);
+    setTimeout(() => notice.delete().catch(() => {}), 3000);
+  } catch {
+    message.reply('ما قدرت أمسح الرسائل. تأكد من صلاحياتي.');
+  }
+});
