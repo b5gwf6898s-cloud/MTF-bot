@@ -16,15 +16,26 @@ const {
 
 const http = require('node:http');
 
+// CONFIG
 const TOKEN = process.env.DISCORD_TOKEN;
 const GENERAL_ROLE_ID = '1586612628514406525';
 const LOG_CHANNEL_ID = '1586611099007066253';
 const TICKET_CATEGORY_NAME = 'MTF TICKETS';
 
+if (!TOKEN) {
+  throw new Error('DISCORD_TOKEN is missing!');
+}
+
+// CLIENT
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
+  ]
 });
 
+// COMMANDS
 const commands = [
   new SlashCommandBuilder()
     .setName('ping')
@@ -33,40 +44,50 @@ const commands = [
   new SlashCommandBuilder()
     .setName('apply')
     .setDescription('Submit an application')
-    .addStringOption(o => o.setName('name').setDescription('Your name').setRequired(true))
-    .addStringOption(o => o.setName('age').setDescription('Your age').setRequired(true))
-    .addStringOption(o => o.setName('reason').setDescription('Application reason').setRequired(true)),
+    .addStringOption(o =>
+      o.setName('name').setDescription('Your name').setRequired(true))
+    .addStringOption(o =>
+      o.setName('age').setDescription('Your age').setRequired(true))
+    .addStringOption(o =>
+      o.setName('reason').setDescription('Application reason').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('accept')
     .setDescription('Accept an application')
-    .addUserOption(o => o.setName('member').setDescription('Member').setRequired(true)),
+    .addUserOption(o =>
+      o.setName('member').setDescription('Member').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('reject')
     .setDescription('Reject an application')
-    .addUserOption(o => o.setName('member').setDescription('Member').setRequired(true)),
+    .addUserOption(o =>
+      o.setName('member').setDescription('Member').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('promote')
     .setDescription('Promote a member')
-    .addUserOption(o => o.setName('member').setDescription('Member').setRequired(true))
-    .addRoleOption(o => o.setName('role').setDescription('New role').setRequired(true)),
+    .addUserOption(o =>
+      o.setName('member').setDescription('Member').setRequired(true))
+    .addRoleOption(o =>
+      o.setName('role').setDescription('New role').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('attendance')
-    .setDescription('Register your attendance'),
+    .setDescription('Register attendance'),
 
   new SlashCommandBuilder()
     .setName('absence')
-    .setDescription('Register an absence')
-    .addStringOption(o => o.setName('reason').setDescription('Absence reason').setRequired(true)),
+    .setDescription('Register absence')
+    .addStringOption(o =>
+      o.setName('reason').setDescription('Reason').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('violation')
-    .setDescription('Record a member violation')
-    .addUserOption(o => o.setName('member').setDescription('Member').setRequired(true))
-    .addStringOption(o => o.setName('reason').setDescription('Violation reason').setRequired(true)),
+    .setDescription('Record a violation')
+    .addUserOption(o =>
+      o.setName('member').setDescription('Member').setRequired(true))
+    .addStringOption(o =>
+      o.setName('reason').setDescription('Reason').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('myrank')
@@ -74,25 +95,41 @@ const commands = [
 
   new SlashCommandBuilder()
     .setName('announce')
-    .setDescription('Publish an announcement')
-    .addStringOption(o => o.setName('text').setDescription('Announcement text').setRequired(true)),
+    .setDescription('Publish announcement')
+    .addStringOption(o =>
+      o.setName('text').setDescription('Announcement').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('ticket-panel')
-    .setDescription('Send the MTF ticket panel')
+    .setDescription('Send ticket panel')
 ];
 
+// PERMISSIONS
 function isLeader(interaction) {
-  return interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
-    interaction.member?.roles?.cache?.has(GENERAL_ROLE_ID);
+  return (
+    interaction.memberPermissions?.has(
+      PermissionFlagsBits.Administrator
+    ) ||
+    interaction.member?.roles?.cache?.has(GENERAL_ROLE_ID)
+  );
 }
 
+const leaderCommands = [
+  'accept',
+  'reject',
+  'promote',
+  'violation',
+  'announce',
+  'ticket-panel'
+];
+
+// READY
 client.once('ready', async () => {
   console.log(`MTF Online: ${client.user.tag}`);
 
-  const rest = new REST({ version: '10' }).setToken(TOKEN);
-
   try {
+    const rest = new REST({ version: '10' }).setToken(TOKEN);
+
     await rest.put(
       Routes.applicationCommands(client.user.id),
       { body: commands.map(c => c.toJSON()) }
@@ -100,27 +137,19 @@ client.once('ready', async () => {
 
     console.log('MTF commands registered!');
   } catch (error) {
-    console.error(error);
+    console.error('Command registration error:', error);
   }
 });
 
+// INTERACTIONS
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand()) {
       const name = interaction.commandName;
 
-      const leaderCommands = [
-        'accept',
-        'reject',
-        'promote',
-        'violation',
-        'announce',
-        'ticket-panel'
-      ];
-
       if (leaderCommands.includes(name) && !isLeader(interaction)) {
         return interaction.reply({
-          content: 'You do not have permission to use this command.',
+          content: 'You do not have permission.',
           ephemeral: true
         });
       }
@@ -130,14 +159,18 @@ client.on('interactionCreate', async interaction => {
       }
 
       if (name === 'apply') {
-        return interaction.reply({
-          content:
-            `📋 **NEW APPLICATION**\n` +
-            `Member: ${interaction.user}\n` +
-            `Name: ${interaction.options.getString('name')}\n` +
-            `Age: ${interaction.options.getString('age')}\n` +
-            `Reason: ${interaction.options.getString('reason')}`
-        });
+        const embed = new EmbedBuilder()
+          .setTitle('MTF | NEW APPLICATION')
+          .setColor(0x8B0000)
+          .addFields(
+            { name: 'Member', value: `${interaction.user}` },
+            { name: 'Name', value: interaction.options.getString('name') },
+            { name: 'Age', value: interaction.options.getString('age') },
+            { name: 'Reason', value: interaction.options.getString('reason') }
+          )
+          .setTimestamp();
+
+        return interaction.reply({ embeds: [embed] });
       }
 
       if (name === 'accept' || name === 'reject') {
@@ -151,35 +184,34 @@ client.on('interactionCreate', async interaction => {
       }
 
       if (name === 'promote') {
-        const member = interaction.options.getMember('member');
+        const member = await interaction.guild.members.fetch(
+          interaction.options.getUser('member').id
+        );
+
         const role = interaction.options.getRole('role');
         const botMember = await interaction.guild.members.fetchMe();
 
         if (
-          !member ||
-          !role ||
           role.position >= botMember.roles.highest.position ||
           member.roles.highest.position >= botMember.roles.highest.position
         ) {
           return interaction.reply({
-            content: 'Cannot assign this role. Check the bot role hierarchy.',
+            content: 'Cannot assign this role. Check role hierarchy.',
             ephemeral: true
           });
         }
 
-        try {
-          await member.roles.add(role);
-          return interaction.reply(`🎖️ ${member} has been promoted to ${role}.`);
-        } catch {
-          return interaction.reply({
-            content: 'Failed to assign the role. Check bot permissions.',
-            ephemeral: true
-          });
-        }
+        await member.roles.add(role);
+
+        return interaction.reply(
+          `🎖️ ${member} has been promoted to ${role}.`
+        );
       }
 
       if (name === 'attendance') {
-        return interaction.reply(`🟢 Attendance registered for ${interaction.user}.`);
+        return interaction.reply(
+          `🟢 Attendance registered for ${interaction.user}.`
+        );
       }
 
       if (name === 'absence') {
@@ -198,7 +230,10 @@ client.on('interactionCreate', async interaction => {
       }
 
       if (name === 'myrank') {
-        const member = await interaction.guild.members.fetch(interaction.user.id);
+        const member = await interaction.guild.members.fetch(
+          interaction.user.id
+        );
+
         const roles = member.roles.cache
           .filter(role => role.id !== interaction.guild.id)
           .map(role => role.name);
@@ -209,9 +244,9 @@ client.on('interactionCreate', async interaction => {
       }
 
       if (name === 'announce') {
-        const text = interaction.options.getString('text');
-
-        return interaction.reply(`📢 **MTF ANNOUNCEMENT**\n${text}`);
+        return interaction.reply(
+          `📢 **MTF ANNOUNCEMENT**\n${interaction.options.getString('text')}`
+        );
       }
 
       if (name === 'ticket-panel') {
@@ -219,18 +254,30 @@ client.on('interactionCreate', async interaction => {
           .setTitle('MTF | SUPPORT CENTER')
           .setDescription(
             'Select a department to open a private ticket.\n\n' +
-            '📨 Applications\n' +
-            '🛠️ Support\n' +
-            '⚠️ Complaints\n' +
-            '❓ Inquiries'
+            '📨 Applications\n🛠️ Support\n⚠️ Complaints\n❓ Inquiries'
           )
           .setColor(0x8B0000);
 
         const row = new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId('ticket_application').setLabel('Applications').setStyle(ButtonStyle.Primary),
-          new ButtonBuilder().setCustomId('ticket_support').setLabel('Support').setStyle(ButtonStyle.Primary),
-          new ButtonBuilder().setCustomId('ticket_complaint').setLabel('Complaints').setStyle(ButtonStyle.Danger),
-          new ButtonBuilder().setCustomId('ticket_inquiry').setLabel('Inquiries').setStyle(ButtonStyle.Secondary)
+          new ButtonBuilder()
+            .setCustomId('ticket_application')
+            .setLabel('Applications')
+            .setStyle(ButtonStyle.Primary),
+
+          new ButtonBuilder()
+            .setCustomId('ticket_support')
+            .setLabel('Support')
+            .setStyle(ButtonStyle.Primary),
+
+          new ButtonBuilder()
+            .setCustomId('ticket_complaint')
+            .setLabel('Complaints')
+            .setStyle(ButtonStyle.Danger),
+
+          new ButtonBuilder()
+            .setCustomId('ticket_inquiry')
+            .setLabel('Inquiries')
+            .setStyle(ButtonStyle.Secondary)
         );
 
         return interaction.reply({
@@ -240,14 +287,24 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
+    // TICKET BUTTONS
     if (interaction.isButton()) {
+
       if (interaction.customId === 'ticket_close') {
         const ownerId = interaction.channel.topic?.split(':')[1];
 
         const isOwner = ownerId === interaction.user.id;
-        const isGeneral = interaction.member.roles.cache.has(GENERAL_ROLE_ID);
+        const isGeneral = interaction.member.roles.cache.has(
+          GENERAL_ROLE_ID
+        );
 
-        if (!isOwner && !isGeneral && !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+        if (
+          !isOwner &&
+          !isGeneral &&
+          !interaction.memberPermissions?.has(
+            PermissionFlagsBits.Administrator
+          )
+        ) {
           return interaction.reply({
             content: 'You cannot close this ticket.',
             ephemeral: true
@@ -256,10 +313,14 @@ client.on('interactionCreate', async interaction => {
 
         await interaction.deferReply();
 
-        const logChannel = await interaction.guild.channels.fetch(LOG_CHANNEL_ID);
+        const logChannel = await interaction.guild.channels.fetch(
+          LOG_CHANNEL_ID
+        );
 
-        if (logChannel && logChannel.isTextBased()) {
-          const messages = await interaction.channel.messages.fetch({ limit: 100 });
+        if (logChannel?.isTextBased()) {
+          const messages = await interaction.channel.messages.fetch({
+            limit: 100
+          });
 
           const transcript = messages
             .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
@@ -290,6 +351,7 @@ client.on('interactionCreate', async interaction => {
         }
 
         await interaction.editReply('🔒 Ticket closed successfully.');
+
         return interaction.channel.delete();
       }
 
@@ -300,7 +362,6 @@ client.on('interactionCreate', async interaction => {
       await interaction.deferReply({ ephemeral: true });
 
       const guild = interaction.guild;
-
       const existingChannels = await guild.channels.fetch();
 
       const existing = existingChannels.find(
@@ -311,7 +372,9 @@ client.on('interactionCreate', async interaction => {
       );
 
       if (existing) {
-        return interaction.editReply(`You already have an open ticket: ${existing}`);
+        return interaction.editReply(
+          `You already have an open ticket: ${existing}`
+        );
       }
 
       const category = guild.channels.cache.find(
@@ -321,7 +384,9 @@ client.on('interactionCreate', async interaction => {
       );
 
       if (!category) {
-        return interaction.editReply('MTF TICKETS category was not found.');
+        return interaction.editReply(
+          'MTF TICKETS category was not found.'
+        );
       }
 
       const channel = await guild.channels.create({
@@ -329,9 +394,11 @@ client.on('interactionCreate', async interaction => {
           .toLowerCase()
           .replace(/[^a-z0-9-]/g, '-')
           .slice(0, 90),
+
         type: ChannelType.GuildText,
         parent: category.id,
         topic: `MTF:${interaction.user.id}:${type}`,
+
         permissionOverwrites: [
           {
             id: guild.id,
@@ -379,14 +446,19 @@ client.on('interactionCreate', async interaction => {
         embeds: [
           new EmbedBuilder()
             .setTitle(`MTF | ${type.toUpperCase()}`)
-            .setDescription('Your ticket has been created. A General will assist you.')
+            .setDescription(
+              'Your ticket has been created. A General will assist you.'
+            )
             .setColor(0x8B0000)
         ],
         components: [closeRow]
       });
 
-      return interaction.editReply(`Your ticket has been created: ${channel}`);
+      return interaction.editReply(
+        `Your ticket has been created: ${channel}`
+      );
     }
+
   } catch (error) {
     console.error('Interaction error:', error);
 
@@ -399,19 +471,13 @@ client.on('interactionCreate', async interaction => {
   }
 });
 
-const server = http.createServer((req, res) => {
-  res.writeHead(200);
-  res.end('MTF BOT is running!');
-});
+// MESSAGE CLEAR COMMAND: -م10
+client.on('messageCreate', async message => {
+  if (message.author.bot || !message.guild) return;
 
-server.listen(process.env.PORT || 3000);
-
-client.login(TOKEN);
-
-client.on('messageCreate', async (message) => {
-  if (message.author.bot) return;
-
-  if (!message.member.permissions.has('ManageMessages')) return;
+  if (!message.member.permissions.has(
+    PermissionFlagsBits.ManageMessages
+  )) return;
 
   const match = message.content.match(/^-م(\d+)$/);
   if (!match) return;
@@ -424,9 +490,28 @@ client.on('messageCreate', async (message) => {
 
   try {
     await message.channel.bulkDelete(amount, true);
-    const notice = await message.channel.send(`تم مسح ${amount} رسالة.`);
+
+    const notice = await message.channel.send(
+      `تم مسح ${amount} رسالة.`
+    );
+
     setTimeout(() => notice.delete().catch(() => {}), 3000);
-  } catch {
+
+  } catch (error) {
+    console.error(error);
     message.reply('ما قدرت أمسح الرسائل. تأكد من صلاحياتي.');
   }
 });
+
+// RENDER SERVER
+const server = http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/plain' });
+  res.end('MTF BOT is running!');
+});
+
+server.listen(process.env.PORT || 10000, '0.0.0.0', () => {
+  console.log('MTF web server is running!');
+});
+
+// LOGIN
+client.login(TOKEN);
